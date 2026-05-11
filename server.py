@@ -32,7 +32,7 @@ async def get_repo_issues(owner: str, repo: str):
         url = f"https://api.github.com/repos/{owner}/{repo}/issues"
         response = await client.get(url, headers=HEADERS)
         issues = response.json()
-        print(issues)  # Debugging output to see the structure of issues
+        
         return [{"title": i["title"], "url": i["html_url"]} for i in issues]
 
 

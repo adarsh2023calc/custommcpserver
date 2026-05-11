@@ -1,23 +1,114 @@
 <!-- templates/index.html -->
 <!DOCTYPE html>
-<html>
-<body>
-    <h2>GitHub MCP Explorer</h2>
-    <input type="text" id="username" placeholder="GitHub Username">
-    <button onclick="fetchRepos()">Get Repos</button>
-    <ul id="repoList"></ul>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub MCP Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="bg-slate-50 min-h-screen flex items-center justify-center p-6">
+
+    <div class="max-w-md w-full bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-100">
+        <!-- Header -->
+        <div class="bg-slate-900 p-6 text-white text-center">
+            <i class="fab fa-github text-4xl mb-3"></i>
+            <h2 class="text-2xl font-bold tracking-tight">MCP Explorer</h2>
+            <p class="text-slate-400 text-sm mt-1">Search repositories via MCP Server</p>
+        </div>
+
+        <!-- Content -->
+        <div class="p-6">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">GitHub Username</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                            <i class="fas fa-user text-sm"></i>
+                        </span>
+                        <input type="text" id="username" 
+                            class="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none text-slate-800 placeholder-slate-400" 
+                            placeholder="e.g. octocat">
+                    </div>
+                </div>
+
+                <button onclick="fetchRepos()" id="fetchBtn"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 shadow-md">
+                    <i class="fas fa-search text-sm"></i>
+                    Get Repositories
+                </button>
+            </div>
+
+            <!-- List Section -->
+            <div class="mt-8">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wider">Results</h3>
+                    <span id="repoCount" class="text-xs font-medium px-2 py-1 bg-slate-100 text-slate-600 rounded-full hidden">0 Repos</span>
+                </div>
+                
+                <ul id="repoList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    <!-- Placeholder state -->
+                    <div id="placeholder" class="text-center py-10 text-slate-400 border-2 border-dashed border-slate-100 rounded-lg">
+                        <i class="fas fa-folder-open text-3xl mb-2 opacity-20"></i>
+                        <p class="text-sm">No data loaded yet</p>
+                    </div>
+                </ul>
+            </div>
+        </div>
+    </div>
 
     <script>
         async function fetchRepos() {
             const user = document.getElementById('username').value;
-            const response = await fetch('/api/repos', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({username: user})
-            });
-            const data = await response.json();
             const list = document.getElementById('repoList');
-            list.innerHTML = data.content.map(name => `<li>${name}</li>`).join('');
+            const btn = document.getElementById('fetchBtn');
+            const countBadge = document.getElementById('repoCount');
+            const placeholder = document.getElementById('placeholder');
+
+            if (!user) return;
+
+            // Loading UI State
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner animate-spin"></i> Fetching...`;
+            if(placeholder) placeholder.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/repos', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({username: user})
+                });
+
+                const data = await response.json();
+                const repos = data.content ?? data.result ?? [];
+
+                if (!response.ok) {
+                    list.innerHTML = `
+                        <div class="p-3 bg-red-50 text-red-700 rounded-lg text-sm border border-red-100">
+                            <i class="fas fa-exclamation-circle mr-2"></i> ${data.error || 'Unable to fetch repos'}
+                        </div>`;
+                    countBadge.classList.add('hidden');
+                } else if (Array.isArray(repos) && repos.length > 0) {
+                    countBadge.innerText = `${repos.length} Repos`;
+                    countBadge.classList.remove('hidden');
+                    
+                    list.innerHTML = repos.map(name => `
+                        <li class="group flex items-center p-3 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-xl transition-all cursor-default">
+                            <i class="fas fa-code-branch text-slate-400 group-hover:text-blue-500 mr-3 transition-colors"></i>
+                            <span class="text-slate-700 font-medium group-hover:text-blue-700 truncate">${name}</span>
+                        </li>
+                    `).join('');
+                } else {
+                    list.innerHTML = `<li class="text-center py-10 text-slate-400">No public repositories found.</li>`;
+                    countBadge.classList.add('hidden');
+                }
+            } catch (err) {
+                list.innerHTML = `<li class="text-red-500 text-center">Network Error</li>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-search text-sm"></i> Get Repositories`;
+            }
         }
     </script>
 </body>
