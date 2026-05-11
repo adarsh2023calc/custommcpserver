@@ -1,0 +1,24 @@
+<!-- templates/index.html -->
+<!DOCTYPE html>
+<html>
+<body>
+    <h2>GitHub MCP Explorer</h2>
+    <input type="text" id="username" placeholder="GitHub Username">
+    <button onclick="fetchRepos()">Get Repos</button>
+    <ul id="repoList"></ul>
+
+    <script>
+        async function fetchRepos() {
+            const user = document.getElementById('username').value;
+            const response = await fetch('/api/repos', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({username: user})
+            });
+            const data = await response.json();
+            const list = document.getElementById('repoList');
+            list.innerHTML = data.content.map(name => `<li>${name}</li>`).join('');
+        }
+    </script>
+</body>
+</html>

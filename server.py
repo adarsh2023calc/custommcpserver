@@ -1,0 +1,41 @@
+from mcp.server.fastmcp import FastMCP
+import httpx
+import os
+
+# Initialize FastMCP server
+mcp = FastMCP("GitHub-Explorer")
+
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
+HEADERS = {"Authorization": f"token {GITHUB_TOKEN}"}
+
+@mcp.tool()
+async def list_repositories(username: str):
+    """List public repositories for a given GitHub user."""
+    async with httpx.AsyncClient() as client:
+        response = await client.get(
+            f"https://api.github.com/users/{username}/repos", 
+            headers=HEADERS
+        )
+        if response.status_code == 200:
+            repos = response.json()
+            if isinstance(repos, list):
+                return [repo.get("name", "") for repo in repos]
+            else:
+                return []
+        else:
+            return []
+
+@mcp.tool()
+async def get_repo_issues(owner: str, repo: str):
+    """Fetch open issues for a specific repository."""
+    async with httpx.AsyncClient() as client:
+        url = f"https://api.github.com/repos/{owner}/{repo}/issues"
+        response = await client.get(url, headers=HEADERS)
+        issues = response.json()
+        print(issues)  # Debugging output to see the structure of issues
+        return [{"title": i["title"], "url": i["html_url"]} for i in issues]
+
+
+if __name__ == "__main__":
+    # In a web-client context, we usually run this as an SSE server
+    mcp.run(transport="sse")
