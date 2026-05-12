@@ -11,18 +11,20 @@ app = Flask(__name__)
 def index():
     return render_template('index.html')
 
-@app.route('/api/repos', methods=['POST'])
+@app.route('/api/repos', methods=['GET','POST'])
 async def get_repos():
-    username = request.json.get('username')
+    data = request.get_json(silent=True) or {}
+    username = data.get('username') if request.method == 'POST' else request.args.get('username')
+
+    if not username:
+        return jsonify({"error": "Missing username parameter"}), 400
 
     # Connecting to the MCP Server via SSE
     async with sse_client("http://localhost:8000/sse") as (read_stream, write_stream):
         async with ClientSession(read_stream, write_stream) as session:
             await session.initialize()
-            # Call the tool defined in github_server.py
+            
             result = await session.call_tool("list_repositories", {"username": username})
-
-            print(result)  # Debugging output to see the structure of the result
 
             if getattr(result, "isError", False):
                 return jsonify({"error": "Tool call failed"}), 500
@@ -52,6 +54,47 @@ async def get_repos():
                 return jsonify({"result": contents, "content": contents})
 
             return jsonify({"result": [], "content": []})
+
+@app.route('/api/issues', methods=['GET','POST'])
+async def get_issues():
+    data = request.get_json(silent=True) or {}
+    username = data.get('username') if request.method == 'POST' else request.args.get('username')
+    repository = data.get('repo') if request.method == 'POST' else request.args.get('repo')
+
+    if not username or not repository:
+        return jsonify({"error": "Missing username or repo parameter"}), 400
+
+    print(f"Received request for issues of {username}/{repository}")
+    async with sse_client("http://localhost:8000/sse") as (read_stream, write_stream):
+        async with ClientSession(read_stream, write_stream) as session:
+            await session.initialize()
+            # Call the tool defined in github_server.py
+            result = await session.call_tool("get_repo_issues", {"owner": username, "repo": repository})
+
+            if getattr(result, "isError", False):
+                return jsonify({"error": "Tool call failed"}), 500
+            
+      
+            raw_content = result.content
+            extracted_results = []
+
+            for item in raw_content:
+                try:
+                    # 1. Parse the string inside 'text' into a dictionary
+                    inner_data = json.loads(item.text)
+                    
+                    # 2. Map the keys to your new structure (text and link)
+                    extracted_results.append({
+                        "text": inner_data.get("title"),
+                        "url": inner_data.get("url")
+                    })
+                except (json.JSONDecodeError, AttributeError):
+                    continue
+
+            # 3. Wrap it in the final 'results' key
+            final_output = {"results": extracted_results}
+            print(f"Final output: {final_output}")
+            return jsonify(final_output)
 
 if __name__ == '__main__':
     app.run(port=5000)

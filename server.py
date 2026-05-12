@@ -28,14 +28,24 @@ async def list_repositories(username: str):
 @mcp.tool()
 async def get_repo_issues(owner: str, repo: str):
     """Fetch open issues for a specific repository."""
+
     async with httpx.AsyncClient() as client:
         url = f"https://api.github.com/repos/{owner}/{repo}/issues"
         response = await client.get(url, headers=HEADERS)
         issues = response.json()
+        if isinstance(issues, dict) and issues.get("message") == "Not Found":
+            print(f"Repository {owner}/{repo} not found.")
+            return []
+
+        if isinstance(issues, list):
+
+            data =  [{"title": i.get("title", "No title"), "url": i.get("html_url", "")} for i in issues]
+            print(data)
+            return data
         
-        return [{"title": i["title"], "url": i["html_url"]} for i in issues]
 
 
 if __name__ == "__main__":
     # In a web-client context, we usually run this as an SSE server
+
     mcp.run(transport="sse")
