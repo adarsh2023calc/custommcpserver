@@ -55,6 +55,21 @@ async def get_repos():
 
             return jsonify({"result": [], "content": []})
 
+@app.route('/api/issue-understanding', methods=['POST'])
+async def get_issue_understanding():
+    data = request.get_json(silent=True) or {}
+    username = data.get('username')
+    repository = data.get('repo')
+    issue_url = data.get('issue_url')
+
+    if not username or not repository or not issue_url:
+        return jsonify({"error": "Missing required parameters"}), 400
+
+    # Implement the issue understanding logic here
+    # For demonstration, we'll just return a placeholder response
+    understanding = f"Understanding of issue at {issue_url} for {username}/{repository}"
+    return jsonify({"understanding": understanding})
+
 @app.route('/api/issues', methods=['GET','POST'])
 async def get_issues():
     data = request.get_json(silent=True) or {}

@@ -1,16 +1,21 @@
 from mcp.server.fastmcp import FastMCP
 import httpx
 import os
+import logging
+import datetime
 
 # Initialize FastMCP server
 mcp = FastMCP("GitHub-Explorer")
-
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
 HEADERS = {"Authorization": f"token {GITHUB_TOKEN}"}
+logging.log("Logger Started with timestamp",{datetime.datetime.now()})
+
 
 @mcp.tool()
 async def list_repositories(username: str):
     """List public repositories for a given GitHub user."""
+
+    logging.log(f"List_repositories request for {username}")
     async with httpx.AsyncClient() as client:
         response = await client.get(
             f"https://api.github.com/users/{username}/repos", 
@@ -18,11 +23,16 @@ async def list_repositories(username: str):
         )
         if response.status_code == 200:
             repos = response.json()
+            
             if isinstance(repos, list):
-                return [repo.get("name", "") for repo in repos]
+                GithubRepositoryData = [repo.get("name", "") for repo in repos]
+                logging.log(f"Message received from API: {GithubRepositoryData}")
+                return GithubRepositoryData
             else:
                 return []
+        
         else:
+            logging.log(f"Message received from API: {[]}")
             return []
 
 @mcp.tool()
@@ -44,8 +54,13 @@ async def get_repo_issues(owner: str, repo: str):
             return data
         
 
+@mcp.tool()
+async def get_logs():
+
+
+    pass
+
 
 if __name__ == "__main__":
     # In a web-client context, we usually run this as an SSE server
-
-    mcp.run(transport="sse")
+    mcp.run(transport="stdio")
