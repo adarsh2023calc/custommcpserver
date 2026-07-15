@@ -94,7 +94,7 @@ async def get_github_logs(owner: str, repo: str, limit: int = 10):
         return []
 
 
-async def create_issue(owner:str, repo:str):
+#async def create_issue(owner:str, repo:str):
     
 
 
